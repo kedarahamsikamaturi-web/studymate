@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StudyMate - a UI/UX practice project</title>
+<meta name="description" content="A clickable prototype of the StudyMate student app: home, timetable, tasks, study planner and progress.">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Crect%20width='32'%20height='32'%20rx='8'%20fill='%234f46e5'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main class="stage">
+  <div class="phone">
+    <div class="screen">
+      <div class="screens" id="screens" role="group" aria-label="StudyMate screens">
+        <img class="shot is-active" src="images/01-home.png" width="780" height="1688" alt="Home: greeting, today's classes and this week's study goal" data-screen="home" data-label="Home">
+        <img class="shot" src="images/02-timetable.png" width="780" height="1688" alt="Timetable: Friday 25 December with five classes" data-screen="timetable" data-label="Timetable">
+        <img class="shot" src="images/03-tasks.png" width="780" height="1688" alt="Tasks: assignments due today, this week, overdue and done" data-screen="tasks" data-label="Tasks">
+        <img class="shot" src="images/04-study-planner.png" width="780" height="1688" alt="Study planner: tonight's study blocks and subject goals" data-screen="planner" data-label="Planner">
+        <img class="shot" src="images/05-progress.png" width="780" height="1688" alt="Progress: hours studied this week, study streak and the last four weeks" data-screen="progress" data-label="Progress">
+      </div>
+
+      <nav class="nav" aria-label="StudyMate screens">
+        <button type="button" class="nav-btn is-active" data-target="home" aria-pressed="true" tabindex="0"><span class="sr-only">Home</span></button>
+        <button type="button" class="nav-btn" data-target="timetable" aria-pressed="false" tabindex="-1"><span class="sr-only">Timetable</span></button>
+        <button type="button" class="nav-btn" data-target="tasks" aria-pressed="false" tabindex="-1"><span class="sr-only">Tasks</span></button>
+        <button type="button" class="nav-btn" data-target="planner" aria-pressed="false" tabindex="-1"><span class="sr-only">Planner</span></button>
+        <button type="button" class="nav-btn" data-target="progress" aria-pressed="false" tabindex="-1"><span class="sr-only">Progress</span></button>
+      </nav>
+
+      <p class="sr-only" id="status" role="status" aria-live="polite">Showing Home screen</p>
+    </div>
+  </div>
+
+  <p class="caption">StudyMate &middot; a UI/UX practice project</p>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
