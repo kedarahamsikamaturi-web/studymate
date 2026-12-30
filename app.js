@@ -277,6 +277,27 @@
     return list[0] || null;
   }
 
+  /* What the Home card shows: the next exam still to come, or, when every exam
+     has already passed, the most recent one. A past exam stays reachable. */
+  function examForHome() {
+    var t = isoOf(todayD());
+    var next = nextExam();
+    if (next) return { exam: next, past: false };
+    var past = state.exams
+      .filter(function (e) { return e.date < t; })
+      .sort(function (a, b) { return a.date > b.date ? -1 : a.date < b.date ? 1 : 0; });
+    return past.length ? { exam: past[0], past: true } : null;
+  }
+
+  /* Every exam: the upcoming ones soonest first, then the past ones newest first. */
+  function examsAll() {
+    var t = isoOf(todayD());
+    var byDate = function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; };
+    var upcoming = state.exams.filter(function (e) { return e.date >= t; }).sort(byDate);
+    var past = state.exams.filter(function (e) { return e.date < t; }).sort(function (a, b) { return byDate(b, a); });
+    return upcoming.concat(past);
+  }
+
   function streak() {
     var have = {};
     state.sessions.forEach(function (s) { have[s.date] = true; });
@@ -373,9 +394,16 @@
     return 'Week ' + ws.getDate() + '\u2013' + we.getDate() + ' ' + MONTHS[we.getMonth()];
   }
 
+  function examCountdown(days) {
+    if (days < 0) return { tone: 'badge--plain', text: days === -1 ? 'Yesterday' : (-days) + ' days ago' };
+    return {
+      tone: days <= 3 ? 'badge--red' : 'badge--amber',
+      text: days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : days + ' days'
+    };
+  }
+
   function examCard(ex) {
-    var days = diffDays(parseISO(ex.date), todayD());
-    var tone = days <= 3 ? 'badge--red' : 'badge--amber';
+    var when = examCountdown(diffDays(parseISO(ex.date), todayD()));
     var name = subjName(ex.subjectId);
     return '<button type="button" class="card exam" data-action="edit-exam" data-id="' + ex.id + '">' +
       '<span class="exam__icon">' + ICON.calendar + '</span>' +
@@ -383,7 +411,21 @@
       '<span class="item__title">' + esc(name ? name + ' \u00b7 ' + ex.name : ex.name) + '</span>' +
       '<span class="item__meta">' + fmtDateShort(ex.date) + '</span>' +
       '</span>' +
-      '<span class="badge ' + tone + '">' + (days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : days + ' days') + '</span>' +
+      '<span class="badge ' + when.tone + '">' + when.text + '</span>' +
+      '</button>';
+  }
+
+  /* One exam as a list row, for the full list on Progress. The countdown sits in
+     the meta line so a long exam name still gets the width of the row. */
+  function examRow(ex) {
+    var when = examCountdown(diffDays(parseISO(ex.date), todayD()));
+    var name = subjName(ex.subjectId);
+    return '<button type="button" class="item item--exam" data-action="edit-exam" data-id="' + ex.id + '">' +
+      '<span class="item__body">' +
+      '<span class="item__title">' + esc(name ? name + ' \u00b7 ' + ex.name : ex.name) + '</span>' +
+      '<span class="item__meta">' + fmtDateShort(ex.date) + ' \u00b7 ' + when.text + '</span>' +
+      '</span>' +
+      '<span class="item__chev">' + ICON.pencil + '</span>' +
       '</button>';
   }
 
@@ -418,6 +460,7 @@
     var greeting = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
     var todays = classesFor(dayIdx(t));
     var dueToday = state.tasks.filter(function (x) { return !x.done && x.due === tIso; });
+    var overdue = state.tasks.filter(function (x) { return !x.done && x.due < tIso; });
     var out = [];
 
     out.push('<div class="topline"><span class="eyebrow">StudyMate</span>' +
@@ -442,9 +485,17 @@
     out.push('<div class="stats">' +
       '<div class="stat"><span class="stat__value">' + todays.length + '</span><span class="stat__label">' +
       (todays.length === 1 ? 'class today' : 'classes today') + '</span></div>' +
-      '<div class="stat"><span class="stat__value">' + dueToday.length + '</span><span class="stat__label">' +
-      (dueToday.length === 1 ? 'task due today' : 'tasks due today') + '</span></div>' +
+      '<a class="stat stat--link" href="#/tasks">' +
+      (overdue.length
+        ? '<span class="stat__value stat__value--late">' + overdue.length + '</span>' +
+          '<span class="stat__label">' + (overdue.length === 1 ? 'task overdue' : 'tasks overdue') + '</span>' +
+          '<span class="stat__sub">' + (dueToday.length ? dueToday.length + ' due today' : 'nothing due today') + '</span>'
+        : '<span class="stat__value">' + dueToday.length + '</span>' +
+          '<span class="stat__label">' + (dueToday.length === 1 ? 'task due today' : 'tasks due today') + '</span>') +
+      '</a>' +
       '</div>');
+
+    out.push('<div class="home-grid"><div class="home-col">');
 
     out.push('<div class="row-head"><h2 class="h2">Today\u2019s classes</h2><span class="meta">' +
       (todays.length ? plural(todays.length, 'class', 'classes') : '') + '</span></div>');
@@ -465,6 +516,8 @@
         'Your timetable has no classes for today.',
         '<button type="button" class="btn btn--sm btn--soft" data-action="add-class">Add a class</button>'));
     }
+
+    out.push('</div><div class="home-col">');
 
     var mins = weekMinutes();
     var goalH = totalGoal();
@@ -492,10 +545,10 @@
         '</div>');
     }
 
-    var ex = nextExam();
-    if (ex) {
-      out.push('<div class="row-head"><h2 class="h2">Next exam</h2></div>');
-      out.push(examCard(ex));
+    var homeExam = examForHome();
+    if (homeExam) {
+      out.push('<div class="row-head"><h2 class="h2">' + (homeExam.past ? 'Past exam' : 'Next exam') + '</h2></div>');
+      out.push(examCard(homeExam.exam));
     } else {
       out.push('<div class="card card--pad mt-20">' +
         '<p class="h2">Exam countdown</p>' +
@@ -503,6 +556,8 @@
         '<button type="button" class="btn btn--sm btn--soft mt-12" data-action="add-exam">Add an exam</button>' +
         '</div>');
     }
+
+    out.push('</div></div>');
 
     return out.join('');
   }
@@ -674,11 +729,9 @@
     }
 
     if (g.overdue.length && taskFilter !== 'done') {
-      var st = streak();
       out.push('<div class="nudge mt-18">' + ICON.alert + '<span>' +
         (g.overdue.length === 1 ? '1 task is overdue.' : g.overdue.length + ' tasks are overdue.') +
-        ' Clear ' + (g.overdue.length === 1 ? 'it' : 'them') + ' to keep your ' +
-        (st ? st + '-day streak' : 'week clean') + '.</span></div>');
+        ' Clear ' + (g.overdue.length === 1 ? 'it' : 'them') + ' to get back on top of this week.</span></div>');
     }
 
     return out.join('');
@@ -872,10 +925,12 @@
           '<span class="weekcol__lab">' + w.label + '</span></div>';
       }).join('') + '</div></div>');
 
-    var ex = nextExam();
-    if (ex) {
-      out.push('<div class="mt-12">' + examCard(ex) + '</div>');
-    } else if (!state.exams.length) {
+    var exams = examsAll();
+    if (exams.length) {
+      out.push('<div class="row-head"><h2 class="h2">Exams</h2>' +
+        '<button type="button" class="btn btn--sm btn--soft" data-action="add-exam">Add</button></div>');
+      out.push('<div class="card list">' + exams.map(examRow).join('') + '</div>');
+    } else {
       out.push('<div class="card card--pad mt-12"><div class="goal__head">' +
         '<div><p class="h2">No exams added</p><p class="meta mt-4">Add an exam to see a countdown here.</p></div>' +
         '<button type="button" class="btn btn--sm btn--soft" data-action="add-exam">Add</button>' +
